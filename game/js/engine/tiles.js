@@ -47,11 +47,16 @@
     ctx.fillRect(0, 0, T, T);
     switch (estilo) {
       case 'moqueta_humeda': // Level 0: moqueta empapada con cercos de humedad
-        ctx.globalAlpha = 0.3;
+        // v28: charcos más contenidos y separados para evitar recortes feos con muros
+        // en los bordes del tile (antes podían salir por X/Y y parecer "clipeados").
+        ctx.globalAlpha = 0.24;
         ctx.fillStyle = shade(pal.detalle, 0.75);
-        ctx.beginPath();
-        ctx.ellipse((12 + (variant * 13) % 24) * k, (14 + (variant * 7) % 20) * k, 14 * k, 9 * k, 0.4, 0, 7);
-        ctx.fill();
+        const cx1 = (15 + (variant * 9) % 18) * k;
+        const cy1 = (16 + (variant * 11) % 16) * k;
+        const cx2 = (30 + (variant * 7) % 10) * k;
+        const cy2 = (28 + (variant * 5) % 10) * k;
+        ctx.beginPath(); ctx.ellipse(cx1, cy1, 11 * k, 7 * k, 0.35, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(cx2, cy2, 8 * k, 5 * k, -0.25, 0, 7); ctx.fill();
         ctx.globalAlpha = 1;
         // sin break: continúa con la textura de moqueta
       case 'moqueta':
@@ -736,11 +741,43 @@
     switch (estilo) {
       case 'moqueta_humeda':
         spk(0.78, 2700); spk(1.14, 1750); spkDet(0.9, 500, 2);
-        ctx.globalAlpha = 0.3;
+        // v28: distribución más dispersa y con margen para que los charcos no
+        // nazcan pegados al borde de la macro-textura (se evita "clip" visual
+        // al pie del muro y la repetición se ve menos apelotonada).
         ctx.fillStyle = shade(pal.detalle, 0.75);
-        for (let i = 0; i < 5; i++) {
-          const ex = rng.int(0, S), ey = rng.int(0, S), r1 = rng.int(20, 34), r2 = rng.int(14, 22);
-          wrap((ox, oy) => { ctx.beginPath(); ctx.ellipse(ex + ox, ey + oy, r1, r2, rng.f(), 0, 7); ctx.fill(); });
+        const usados = [];
+        const margen = 36;
+        const minDist2 = 46 * 46;
+        let intentos = 0;
+        while (usados.length < 4 && intentos < 160) {
+          intentos++;
+          const ex = rng.int(margen, S - margen);
+          const ey = rng.int(margen, S - margen);
+          let cerca = false;
+          for (const p of usados) {
+            const dx = ex - p.x, dy = ey - p.y;
+            if (dx * dx + dy * dy < minDist2) { cerca = true; break; }
+          }
+          if (cerca) continue;
+          usados.push({
+            x: ex, y: ey,
+            r1: rng.int(16, 26),
+            r2: rng.int(10, 17),
+            ang: rng.f() * Math.PI,
+          });
+        }
+        ctx.globalAlpha = 0.24;
+        for (const p of usados) {
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, p.r1, p.r2, p.ang, 0, 7);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 0.12;
+        ctx.fillStyle = shade(pal.detalle, 0.92);
+        for (const p of usados) {
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, Math.max(5, p.r1 - 5), Math.max(4, p.r2 - 4), p.ang, 0, 7);
+          ctx.fill();
         }
         ctx.globalAlpha = 1;
         break;
